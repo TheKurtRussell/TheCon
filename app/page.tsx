@@ -1,6 +1,8 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
+import { createClient } from "@/lib/supabase/server";
+import { supabaseEnv } from "@/lib/supabase/env";
 
 export default async function LandingPage({
   searchParams,
@@ -8,6 +10,12 @@ export default async function LandingPage({
   searchParams: Promise<{ deleted?: string }>;
 }) {
   const { deleted } = await searchParams;
+  let inviteOnly = false;
+  if (supabaseEnv()) {
+    const supabase = await createClient();
+    const { data } = await supabase.rpc("signup_needs_invite");
+    inviteOnly = data === true;
+  }
   return (
     <>
       <SiteHeader />
@@ -36,7 +44,7 @@ export default async function LandingPage({
                   See how it works
                 </a>
               </div>
-              <p className="fine">18+ only. Free to join.</p>
+              <p className="fine">18+ only. Free to join.{inviteOnly ? " Invite-only beta: bring a code from a friend." : ""}</p>
             </div>
 
             <div className="badge-holder" aria-hidden="true">

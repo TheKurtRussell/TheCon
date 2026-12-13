@@ -46,6 +46,22 @@ export default function ProfileView({
       <div className="profile-about">
         {highlight}
 
+        {data.photoUrls.length > 1 && (
+          <div className="card">
+            <h2 className="legend">Photos</h2>
+            <ul className="gallery">
+              {data.photoUrls.map((url, i) => (
+                <li key={url}>
+                  <a href={url} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt={`${p.display_name ?? "Member"}'s photo ${i + 1}`} loading="lazy" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {p.bio && (
           <div className="card">
             <h2 className="legend">About me</h2>

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseEnv } from "@/lib/supabase/env";
 import AppHeader from "@/components/AppHeader";
 import { setSuspended, setVerified, updateReport } from "./actions";
+import InviteManager from "@/components/InviteManager";
 
 const REASON_LABELS: Record<string, string> = {
   fake_profile: "Fake profile / catfishing",
@@ -36,10 +37,10 @@ type Report = {
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ all?: string; ok?: string; error?: string }>;
+  searchParams: Promise<{ all?: string; ok?: string; error?: string; made?: string }>;
 }) {
   if (!supabaseEnv()) redirect("/login");
-  const { all, ok, error } = await searchParams;
+  const { all, ok, error, made } = await searchParams;
 
   const supabase = await createClient();
   const {
@@ -52,13 +53,23 @@ export default async function AdminPage({
 
   const { data, error: loadError } = await supabase.rpc("admin_reports", { show_closed: all === "1" });
   const reports = (data ?? []) as Report[];
+  const [{ data: inviteData }, { data: inviteOnly }] = await Promise.all([
+    supabase.rpc("admin_invites"),
+    supabase.rpc("signup_needs_invite"),
+  ]);
 
   return (
     <>
       <AppHeader />
       <main className="dots" style={{ padding: "40px 0 80px" }}>
         <div className="wrap admin-wrap">
-          <h1 className="h2">Moderation queue</h1>
+          <InviteManager
+            invites={(inviteData ?? []) as Parameters<typeof InviteManager>[0]["invites"]}
+            inviteOnly={inviteOnly === true}
+            made={made}
+          />
+
+          <h1 className="h2" style={{ marginTop: 40 }}>Moderation queue</h1>
           <p className="duel-sub">
             {reports.length} {all === "1" ? "reports" : "open reports"} ·{" "}
             {all === "1" ? <Link href="/admin">Show open only</Link> : <Link href="/admin?all=1">Show closed too</Link>}

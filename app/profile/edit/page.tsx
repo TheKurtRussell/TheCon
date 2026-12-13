@@ -30,10 +30,10 @@ const ALIGNMENTS = [
 export default async function EditProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; welcome?: string }>;
 }) {
   if (!supabaseEnv()) redirect("/login");
-  const { error } = await searchParams;
+  const { error, welcome } = await searchParams;
 
   const supabase = await createClient();
   const {
@@ -235,7 +235,18 @@ export default async function EditProfilePage({
             </button>
           </form>
 
-          <section className="card" aria-labelledby="photos-heading" style={{ marginTop: 28 }}>
+          <section
+            id="photos"
+            className={`card ${welcome ? "photos-welcome" : ""}`}
+            aria-labelledby="photos-heading"
+            style={{ marginTop: 28 }}
+          >
+            {welcome && (
+              <p className="alert" role="status" style={{ margin: "0 0 16px" }}>
+                Badge saved! Now add a few photos. Your first one goes on your badge, and profiles with photos get
+                far more matches. When you&rsquo;re done, <a href="/profile">see your badge</a>.
+              </p>
+            )}
             <h2 id="photos-heading" className="legend" style={{ margin: "0 0 14px" }}>
               Photos
             </h2>

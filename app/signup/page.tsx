@@ -1,13 +1,23 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import { signUp } from "@/app/auth/actions";
+import { createClient } from "@/lib/supabase/server";
+import { supabaseEnv } from "@/lib/supabase/env";
 
 export default async function SignupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; sent?: string }>;
+  searchParams: Promise<{ error?: string; sent?: string; invite?: string }>;
 }) {
-  const { error, sent } = await searchParams;
+  const { error, sent, invite } = await searchParams;
+
+  // Is the invite-only beta switched on? (Off if the check isn't set up.)
+  let needsInvite = false;
+  if (supabaseEnv()) {
+    const supabase = await createClient();
+    const { data } = await supabase.rpc("signup_needs_invite");
+    needsInvite = data === true;
+  }
 
   return (
     <>
@@ -33,6 +43,24 @@ export default async function SignupPage({
                 <p className="alert" role="alert">
                   {error}
                 </p>
+              )}
+              {needsInvite && (
+                <label className="field">
+                  Invite code
+                  <input
+                    name="invite"
+                    defaultValue={invite ?? ""}
+                    placeholder="CON-XXXXXX"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={32}
+                    required
+                  />
+                  <span className="hint" style={{ margin: 0, fontWeight: 400 }}>
+                    We&rsquo;re in an invite-only beta. Got a code from a friend? Pop it in here.
+                  </span>
+                </label>
               )}
               <label className="field">
                 Email

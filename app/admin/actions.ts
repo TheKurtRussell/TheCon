@@ -52,3 +52,32 @@ export async function setVerified(formData: FormData) {
   const { error } = await supabase.rpc("admin_set_verified", { uid, verified: formData.get("verified") === "true" });
   done(error);
 }
+
+// ---------- Invite codes ----------
+
+export async function createInvite(formData: FormData) {
+  const supabase = await client();
+  const { data, error } = await supabase.rpc("admin_create_invite", {
+    note: String(formData.get("note") ?? ""),
+    max_uses: Number(formData.get("max_uses") ?? 1) || 1,
+    days_valid: Number(formData.get("days_valid") ?? 0) || 0,
+  });
+  revalidatePath("/admin");
+  if (error) redirect(`/admin?error=${encodeURIComponent(error.message)}`);
+  redirect(`/admin?made=${encodeURIComponent(String(data))}`);
+}
+
+export async function setInviteActive(formData: FormData) {
+  const supabase = await client();
+  const { error } = await supabase.rpc("admin_set_invite_active", {
+    target: String(formData.get("code") ?? ""),
+    on_off: formData.get("active") === "true",
+  });
+  done(error);
+}
+
+export async function setInviteOnly(formData: FormData) {
+  const supabase = await client();
+  const { error } = await supabase.rpc("admin_set_invite_only", { on_off: formData.get("on") === "true" });
+  done(error);
+}

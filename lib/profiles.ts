@@ -11,6 +11,7 @@ export type ProfileViewData = {
   profile: ProfileRecord;
   fandoms: BadgeFandom[];
   photoUrl: string | null;
+  photoUrls: string[];
   age: number | null;
   verified: boolean;
 };
@@ -30,7 +31,7 @@ export async function loadProfileView(supabase: Client, id: string): Promise<Pro
 
   const [{ data: picked }, { data: photos }, { data: age }, { data: verification }] = await Promise.all([
     supabase.from("profile_fandoms").select("level, fandoms(name)").eq("profile_id", id),
-    supabase.from("photos").select("path").eq("profile_id", id).order("position").order("created_at").limit(1),
+    supabase.from("photos").select("path").eq("profile_id", id).order("position").order("created_at").limit(6),
     supabase.rpc("profile_age", { pid: id }),
     supabase.from("verifications").select("user_id").eq("user_id", id).maybeSingle(),
   ]);
@@ -44,11 +45,22 @@ export async function loadProfileView(supabase: Client, id: string): Promise<Pro
     .filter((x): x is BadgeFandom => x !== null)
     .sort((a, b) => b.level - a.level);
 
+  // Sign every photo in one request; the first one goes on the badge.
+  const paths = ((photos ?? []) as { path: string }[]).map((p) => String(p.path));
+  let photoUrls: string[] = [];
+  if (paths.length > 0) {
+    const { data: signed } = await supabase.storage.from("photos").createSignedUrls(paths, 60 * 60);
+    photoUrls = ((signed ?? []) as { signedUrl: string | null }[])
+      .map((s) => s.signedUrl)
+      .filter((u): u is string => Boolean(u));
+  }
+
   return {
     id,
     profile: profile as ProfileRecord,
     fandoms,
-    photoUrl: await signedPhotoUrl(supabase, photos?.[0]?.path),
+    photoUrl: photoUrls[0] ?? null,
+    photoUrls,
     age: typeof age === "number" ? age : null,
     verified: Boolean(verification),
   };

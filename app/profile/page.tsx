@@ -33,6 +33,12 @@ export default async function MyBadgePage({
               Badge saved! This is how other members will see you.
             </p>
           )}
+          {data.photoUrls.length === 0 && (
+            <p className="alert" role="note" style={{ maxWidth: 560 }}>
+              Your badge has no photo yet. <a href="/profile/edit#photos">Add a photo</a>. Cosplay pics are welcome
+              too!
+            </p>
+          )}
           <ProfileView
             data={data}
             actions={

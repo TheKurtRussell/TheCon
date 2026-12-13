@@ -76,6 +76,9 @@ export async function saveProfile(formData: FormData) {
     updated_at: new Date().toISOString(),
   };
 
+  const { data: existing } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
+  const isNew = !existing;
+
   const { error: profileError } = await supabase.from("profiles").upsert(profile);
   if (profileError) back(`Couldn't save your badge: ${profileError.message}`);
 
@@ -124,5 +127,6 @@ export async function saveProfile(formData: FormData) {
   }
 
   revalidatePath("/profile");
-  redirect("/profile?saved=1");
+  // Brand-new badge? Go straight to the photo step.
+  redirect(isNew ? "/profile/edit?welcome=1#photos" : "/profile?saved=1");
 }
