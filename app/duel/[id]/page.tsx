@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseEnv } from "@/lib/supabase/env";
 import AppHeader from "@/components/AppHeader";
+import Countdown from "@/components/Countdown";
 import { answerQuestion, startDuel } from "../actions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,14 +14,20 @@ type Question = {
   question: string;
   choices: string[];
   fandom: string | null;
+  answered: boolean;
   my_choice: number | null;
+  timed_out: boolean;
   answer: number | null;
+  explanation: string | null;
   their_choice: number | null;
+  their_timed_out: boolean | null;
 };
 
 type Duel = {
   id: string;
+  kind: "trivia" | "technically";
   status: "active" | "done";
+  time_limit: number;
   other_id: string;
   other_name: string;
   total: number;
@@ -30,6 +37,20 @@ type Duel = {
   their_score: number | null;
   questions: Question[];
 };
+
+const GAME_INFO = {
+  trivia: { title: "Trivia Duel", tagline: "Five timed questions. Loser picks the first-date snack." },
+  technically: {
+    title: "Well, Technically…",
+    tagline: "Each statement has one wrong detail. Spot it before time runs out. Loser picks the snack.",
+  },
+};
+
+function pickText(q: Question, choice: number | null, timedOut: boolean | null) {
+  if (timedOut) return "⏱ ran out of time";
+  if (choice === null) return "no answer";
+  return q.choices[choice];
+}
 
 export default async function DuelPage({
   params,
@@ -49,14 +70,21 @@ export default async function DuelPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  // Start the clock on my next question (does nothing if I'm finished).
+  const { data: opened } = await supabase.rpc("open_question", { did: id });
+  const clock = opened as { idx: number; seconds_left: number } | null;
+
   const { data } = await supabase.rpc("get_duel", { did: id });
   if (!data) notFound();
   const duel = data as Duel;
   const them = duel.other_name ?? "your match";
+  const info = GAME_INFO[duel.kind] ?? GAME_INFO.trivia;
+  const technically = duel.kind === "technically";
 
   const lastIdx = last !== undefined ? Number(last) : NaN;
-  const lastQ = duel.questions.find((q) => q.idx === lastIdx && q.my_choice !== null);
+  const lastQ = duel.questions.find((q) => q.idx === lastIdx && q.answered);
   const current = duel.status === "active" ? duel.questions[duel.my_count] : undefined;
+  const secondsLeft = clock && current && clock.idx === current.idx ? clock.seconds_left : duel.time_limit;
 
   return (
     <>
@@ -66,9 +94,9 @@ export default async function DuelPage({
           <p style={{ margin: "0 0 12px" }}>
             <Link href={`/people/${duel.other_id}`}>&larr; Back to {them}</Link>
           </p>
-          <h1 className="h2">Trivia Duel</h1>
+          <h1 className="h2">{info.title}</h1>
           <p className="duel-sub">
-            You vs <strong>{them}</strong>. Five questions, loser picks the first-date snack.
+            You vs <strong>{them}</strong>. {info.tagline}
           </p>
 
           <div className="scoreboard">
@@ -96,11 +124,26 @@ export default async function DuelPage({
           )}
 
           {lastQ && (
-            <p className={`verdict display ${lastQ.my_choice === lastQ.answer ? "verdict-hit" : "verdict-miss"}`} role="status">
-              {lastQ.my_choice === lastQ.answer
-                ? "Critical hit! +1 point"
-                : `Missed! It was ${lastQ.choices[lastQ.answer ?? 0]}.`}
-            </p>
+            <div
+              className={`verdict ${!lastQ.timed_out && lastQ.my_choice === lastQ.answer ? "verdict-hit" : "verdict-miss"}`}
+              role="status"
+            >
+              <p className="display verdict-title">
+                {lastQ.timed_out
+                  ? "Time's up!"
+                  : lastQ.my_choice === lastQ.answer
+                    ? technically
+                      ? "Nailed it! +1 point"
+                      : "Critical hit! +1 point"
+                    : technically
+                      ? "Not quite!"
+                      : `Missed! It was ${lastQ.choices[lastQ.answer ?? 0]}.`}
+              </p>
+              {technically && lastQ.explanation && <p className="verdict-note">{lastQ.explanation}</p>}
+              {!technically && lastQ.timed_out && (
+                <p className="verdict-note">The answer was {lastQ.choices[lastQ.answer ?? 0]}.</p>
+              )}
+            </div>
           )}
 
           {current && (
@@ -109,9 +152,19 @@ export default async function DuelPage({
                 Question {current.idx + 1} of {duel.total}
                 {current.fandom ? ` · ${current.fandom}` : " · General geekery"}
               </p>
-              <h2 id="q-text" className="q-text">
-                {current.question}
-              </h2>
+              <Countdown key={current.idx} seconds={secondsLeft} total={duel.time_limit} formId="timeout-form" />
+              {technically ? (
+                <>
+                  <blockquote id="q-text" className="statement">
+                    {current.question}
+                  </blockquote>
+                  <p className="q-ask">One part of this is wrong. Which one?</p>
+                </>
+              ) : (
+                <h2 id="q-text" className="q-text">
+                  {current.question}
+                </h2>
+              )}
               <div className="answers">
                 {current.choices.map((choice, i) => (
                   <form key={i} action={answerQuestion}>
@@ -120,11 +173,16 @@ export default async function DuelPage({
                     <input type="hidden" name="pick" value={i} />
                     <button type="submit" className="answer-btn">
                       <span className="answer-letter">{LETTERS[i]}</span>
-                      {choice}
+                      {technically ? <span>&ldquo;{choice}&rdquo;</span> : choice}
                     </button>
                   </form>
                 ))}
               </div>
+              <form id="timeout-form" action={answerQuestion} hidden>
+                <input type="hidden" name="duel" value={duel.id} />
+                <input type="hidden" name="idx" value={current.idx} />
+                <input type="hidden" name="pick" value={-1} />
+              </form>
             </section>
           )}
 
@@ -153,6 +211,7 @@ export default async function DuelPage({
                 <div className="actions" style={{ marginTop: 0 }}>
                   <form action={startDuel}>
                     <input type="hidden" name="other" value={duel.other_id} />
+                    <input type="hidden" name="game" value={duel.kind} />
                     <button type="submit" className="btn btn-hero">
                       Rematch
                     </button>
@@ -168,12 +227,17 @@ export default async function DuelPage({
                   <li key={q.idx} className="card review-item">
                     <p className="q-meta">{q.fandom ?? "General geekery"}</p>
                     <p className="review-q">{q.question}</p>
-                    <p className="review-a">
-                      Answer: <strong>{q.choices[q.answer ?? 0]}</strong>
-                    </p>
+                    {technically ? (
+                      <p className="review-a">{q.explanation}</p>
+                    ) : (
+                      <p className="review-a">
+                        Answer: <strong>{q.choices[q.answer ?? 0]}</strong>
+                      </p>
+                    )}
                     <p className="review-picks">
-                      You: {q.my_choice === q.answer ? "✓" : "✗"} {q.choices[q.my_choice ?? 0]} · {them}:{" "}
-                      {q.their_choice === q.answer ? "✓" : "✗"} {q.choices[q.their_choice ?? 0]}
+                      You: {!q.timed_out && q.my_choice === q.answer ? "✓" : "✗"} {pickText(q, q.my_choice, q.timed_out)} ·{" "}
+                      {them}: {!q.their_timed_out && q.their_choice === q.answer ? "✓" : "✗"}{" "}
+                      {pickText(q, q.their_choice, q.their_timed_out)}
                     </p>
                   </li>
                 ))}

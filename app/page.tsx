@@ -107,19 +107,24 @@ export default async function LandingPage({
             </p>
             <div className="grid3">
               <div className="game" style={{ background: "var(--red)", color: "var(--white)" }}>
-                <span className="pill" style={{ background: "var(--yellow)", color: "var(--ink)" }}>PLAY NOW</span>
+                <span className="pill" style={{ background: "var(--yellow)", color: "var(--ink)" }}>TIMED DUEL</span>
                 <h3>Fandom Trivia Duel</h3>
-                <p>Five questions from the fandoms you share. Loser picks the first-date snack.</p>
+                <p>Five fast questions from the fandoms you share. Loser picks the first-date snack.</p>
               </div>
               <div className="game" style={{ background: "var(--blue)", color: "var(--white)" }}>
-                <span className="pill" style={{ background: "var(--paper)", color: "var(--ink)" }}>COMING SOON</span>
-                <h3>D&amp;D One-Shot</h3>
-                <p>A short adventure for two, so you can see how they handle a dragon.</p>
+                <span className="pill" style={{ background: "var(--paper)", color: "var(--ink)" }}>TIMED DUEL</span>
+                <h3>Well, Technically…</h3>
+                <p>Every statement hides one wrong detail. Spot it first and gloat responsibly.</p>
               </div>
               <div className="game" style={{ background: "var(--paper)", color: "var(--ink)" }}>
-                <span className="pill" style={{ background: "var(--ink)", color: "var(--paper)" }}>COMING SOON</span>
-                <h3>Board Game Night</h3>
-                <p>Quick online board games, co-op or head-to-head. Your call.</p>
+                <span className="pill" style={{ background: "var(--ink)", color: "var(--paper)" }}>GET TO KNOW THEM</span>
+                <h3>Two Truths &amp; a Lie</h3>
+                <p>Three facts about your match. One is a lie. Can you tell which?</p>
+              </div>
+              <div className="game" style={{ background: "var(--yellow)", color: "var(--ink)" }}>
+                <span className="pill" style={{ background: "var(--ink)", color: "var(--paper)" }}>NO WRONG ANSWERS</span>
+                <h3>This or That</h3>
+                <p>Jedi or Sith? Co-op or PvP? See how much you and your match agree.</p>
               </div>
             </div>
           </div>

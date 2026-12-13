@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GAMES = ["trivia", "technically"];
 
 async function client() {
   const supabase = await createClient();
@@ -14,18 +15,21 @@ async function client() {
   return supabase;
 }
 
-// Start (or continue) a trivia duel with a match.
+// Start (or continue) a timed duel with a match: "trivia" or "technically".
 export async function startDuel(formData: FormData) {
   const supabase = await client();
   const other = String(formData.get("other") ?? "");
-  if (!UUID.test(other)) redirect("/matches");
+  const game = String(formData.get("game") ?? "trivia");
+  if (!UUID.test(other) || !GAMES.includes(game)) redirect("/matches");
 
-  const { data, error } = await supabase.rpc("start_duel", { other });
-  if (error || !data) redirect(`/matches?error=${encodeURIComponent(error?.message ?? "Couldn't start the duel.")}`);
+  const { data, error } = await supabase.rpc("start_duel", { other, game });
+  if (error || !data) {
+    redirect(`/people/${other}?error=${encodeURIComponent(error?.message ?? "Couldn't start the game.")}`);
+  }
   redirect(`/duel/${data}`);
 }
 
-// Lock in an answer, then show whether it was right.
+// Lock in an answer (pick -1 = the timer ran out), then show the result.
 export async function answerQuestion(formData: FormData) {
   const supabase = await client();
   const duel = String(formData.get("duel") ?? "");
@@ -34,6 +38,9 @@ export async function answerQuestion(formData: FormData) {
   if (!UUID.test(duel)) redirect("/matches");
 
   const { error } = await supabase.rpc("answer_question", { did: duel, qidx: idx, pick });
-  if (error) redirect(`/duel/${duel}?error=${encodeURIComponent(error.message)}`);
+  // A double-tap can send the same answer twice; the first one already counted.
+  if (error && !/in order/i.test(error.message)) {
+    redirect(`/duel/${duel}?error=${encodeURIComponent(error.message)}`);
+  }
   redirect(`/duel/${duel}?last=${idx}`);
 }

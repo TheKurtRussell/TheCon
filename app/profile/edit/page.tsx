@@ -6,6 +6,8 @@ import AppHeader from "@/components/AppHeader";
 import FandomPicker from "@/components/FandomPicker";
 import PhotoManager from "@/components/PhotoManager";
 import { deleteAccount, saveProfile } from "../actions";
+import { saveTtl } from "@/app/games/actions";
+import Link from "next/link";
 
 const PRONOUNS = ["she/her", "he/him", "they/them", "she/they", "he/they", "any pronouns", "ask me"];
 const GENDERS = ["Woman", "Man", "Non-binary", "Genderfluid", "Agender", "Trans woman", "Trans man", "Two-spirit", "Questioning"];
@@ -30,10 +32,10 @@ const ALIGNMENTS = [
 export default async function EditProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; welcome?: string }>;
+  searchParams: Promise<{ error?: string; welcome?: string; ttl_saved?: string; ttl_error?: string }>;
 }) {
   if (!supabaseEnv()) redirect("/login");
-  const { error, welcome } = await searchParams;
+  const { error, welcome, ttl_saved, ttl_error } = await searchParams;
 
   const supabase = await createClient();
   const {
@@ -66,6 +68,8 @@ export default async function EditProfilePage({
   const v = (key: string) => ((p as Record<string, unknown>)[key] as string | null) ?? "";
   const currentTheme = v("badge_theme") || "classic";
   const dbProblem = fandomsError?.message ?? null;
+  const { data: ttlData } = await supabase.rpc("my_ttl");
+  const myTtl = (ttlData as { statements: string[]; lie: number } | null) ?? { statements: ["", "", ""], lie: -1 };
   const appearIn: string[] = (prefs?.appear_in as string[] | undefined) ?? [];
   const showMe: string[] = (prefs?.show_me as string[] | undefined) ?? ["everyone"];
   const ageMin = Number(prefs?.age_min ?? 18);
@@ -256,6 +260,60 @@ export default async function EditProfilePage({
               <p className="hint">Save your badge first, then you can add photos here.</p>
             )}
           </section>
+
+          {profile && (
+            <section id="ttl" className="card" aria-labelledby="ttl-heading" style={{ marginTop: 28 }}>
+              <h2 id="ttl-heading" className="legend" style={{ margin: "0 0 6px" }}>
+                Two Truths &amp; a Lie
+              </h2>
+              <p className="hint" style={{ margin: "0 0 14px" }}>
+                Write two true things and one lie about yourself. Your matches try to spot the lie. Changing these lets
+                everyone guess again.
+              </p>
+              {ttl_saved && <p className="alert" role="status">Saved! Your matches can play now.</p>}
+              {ttl_error && (
+                <p className="alert" role="alert">
+                  {ttl_error}
+                </p>
+              )}
+              <form action={saveTtl} className="ttl-form">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="ttl-row">
+                    <label className="field" style={{ flex: 1 }}>
+                      Statement {i + 1}
+                      <input
+                        name={`s${i + 1}`}
+                        defaultValue={myTtl.statements[i] ?? ""}
+                        maxLength={140}
+                        minLength={3}
+                        required
+                        placeholder={["I once cosplayed a Dalek", "I own over 40 d20s", "I've met a Doctor Who actor"][i]}
+                      />
+                    </label>
+                    <label className="check ttl-lie-pick">
+                      <input type="radio" name="lie" value={i} defaultChecked={myTtl.lie === i} required />
+                      <span>This one&rsquo;s the lie</span>
+                    </label>
+                  </div>
+                ))}
+                <button type="submit" className="btn btn-yellow" style={{ justifySelf: "start" }}>
+                  Save my Two Truths &amp; a Lie
+                </button>
+              </form>
+            </section>
+          )}
+
+          {profile && (
+            <section className="card" style={{ marginTop: 28 }}>
+              <h2 className="legend" style={{ margin: "0 0 6px" }}>This or That</h2>
+              <p style={{ margin: "0 0 14px" }}>
+                Quick picks like Jedi or Sith? Your matches see how much you agree.
+              </p>
+              <Link href="/this-or-that" className="btn">
+                Play This or That
+              </Link>
+            </section>
+          )}
 
           {profile && (
             <details className="card danger-zone" style={{ marginTop: 28 }}>

@@ -31,8 +31,9 @@ A dating app for the geek community: gamers, cosplayers, tabletop players, anime
     A **Moderation** link then appears in your menu.
 11. **Set up messaging (Phase 6):** run `supabase/phase6_messaging.sql`.
 12. **Turn on the invite-only beta (Phase 7):** run `supabase/phase7_invites.sql`. From then on, sign-up needs a code. Create codes on the **Moderation** page (each has a share link). Use the switch there to open sign-up to everyone later.
-13. **Contact email:** in Vercel, add `NEXT_PUBLIC_CONTACT_EMAIL` (your support inbox) under Environment Variables, then redeploy.
-14. Visit your site, get a badge, and click the link in the confirmation email.
+13. **Set up the new games (Phase 8):** run `supabase/phase8_games.sql`.
+14. **Contact email:** in Vercel, add `NEXT_PUBLIC_CONTACT_EMAIL` (your support inbox) under Environment Variables, then redeploy.
+15. Visit your site, get a badge, and click the link in the confirmation email.
 
 Every push to `main` redeploys automatically.
 
@@ -64,7 +65,9 @@ For local testing, also add `http://localhost:3000/auth/callback` to Supabase's 
 | `app/matches`, `app/people/[id]` | Your matches and a match's full profile |
 | `components/ProfileView.tsx` | Badge + About layout used on every profile page |
 | `components/SafetyMenu.tsx` | Block and report menu |
-| `app/duel/[id]` | Fandom Trivia Duel: play, wait, results, rematch |
+| `app/duel/[id]`, `components/Countdown.tsx` | Timed duels (Trivia and Well, Technically…): play, wait, results, rematch |
+| `app/this-or-that`, `components/ThisOrThat.tsx` | This or That quick picks |
+| `app/games/actions.ts` | Two Truths & a Lie: save and guess |
 | `app/chat/[id]`, `components/ChatThread.tsx` | Live chat with a match |
 | `app/admin` | Moderation page (moderators only): invite codes, plus the report queue with notes, status, suspend and verify |
 | `components/InviteManager.tsx` | Create, share and switch off invite codes; invite-only on/off |
@@ -85,9 +88,9 @@ For local testing, also add `http://localhost:3000/auth/callback` to Supabase's 
   Use an existing category name, or a new one to create a new dropdown group.
 - **New badge theme:** add it to `lib/themes.ts`, add a `.theme-<id>` block in `app/globals.css`, and add the id to the `badge_theme` check in the database.
 
-## Adding trivia questions
+## Adding game content
 
-Run this in the Supabase SQL Editor (answer_index counts from 0, so 0 = the first choice):
+**Trivia question.** Run this in the Supabase SQL Editor (answer_index counts from 0, so 0 = the first choice). Answers are shuffled for every player automatically.
 
 ```sql
 insert into trivia_questions (fandom_id, question, choices, answer_index)
@@ -96,6 +99,20 @@ values ((select id from fandoms where name = 'Doctor Who'),
 ```
 
 Use `null` instead of the `select` for a general geek question.
+
+**Well, Technically… statement.** Split the statement into four parts, in reading order, and say which part is wrong:
+
+```sql
+insert into trivia_questions (fandom_id, question, choices, answer_index, kind, explanation)
+values ((select id from fandoms where name = 'Star Wars'),
+        'Darth Vader tells Luke "I am your father" on Cloud City, right before Luke loses his left hand.',
+        array['Darth Vader tells Luke', '"I am your father"', 'on Cloud City', 'right before Luke loses his left hand'],
+        3, 'technically', 'Well, technically… Luke loses his right hand.');
+```
+
+**This or That pair:** `insert into tot_items (a, b) values ('Cats', 'Dogs');`
+
+The more questions there are, the harder it is to memorize answers. Each new duel picks questions neither player has seen before.
 
 ## Roadmap
 
@@ -106,4 +123,5 @@ Use `null` instead of the `select` for a general geek question.
 5. ~~Safety: moderation queue, suspensions, verified badges, account deletion, Code of Conduct, safety tips, privacy and terms drafts~~
 6. ~~Messaging: live chat, unread badges, duel results posted to the chat~~
 7. ~~Invite-only beta and photo galleries~~
-8. Next: ID + selfie age verification through a provider (e.g. Stripe Identity, Persona, Veriff, Yoti) that sets the verified flag. Never store ID images ourselves. Have a lawyer review the privacy policy and terms before launch.
+8. ~~More games: timed and shuffled trivia (200 questions), Well, Technically… (44 statements), Two Truths & a Lie, This or That (40 pairs)~~
+9. Next: ID + selfie age verification through a provider (e.g. Stripe Identity, Persona, Veriff, Yoti) that sets the verified flag. Never store ID images ourselves. Have a lawyer review the privacy policy and terms before launch.
