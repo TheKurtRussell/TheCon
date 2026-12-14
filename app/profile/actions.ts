@@ -85,7 +85,9 @@ export async function saveProfile(formData: FormData) {
   // Copy the birthdate from sign-up into the private table (only the owner can read it).
   const birthdate = user.user_metadata?.birthdate;
   if (typeof birthdate === "string" && birthdate) {
-    await supabase.from("profile_private").upsert({ id: user.id, birthdate });
+    // The database refuses anyone under 18 (supabase/phase9_security.sql).
+    const { error: birthdateError } = await supabase.from("profile_private").upsert({ id: user.id, birthdate });
+    if (birthdateError) back(birthdateError.message);
   }
 
   // Matching preferences (private). Skipped quietly if Phase 3 isn't set up yet.

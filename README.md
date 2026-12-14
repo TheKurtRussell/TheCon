@@ -32,8 +32,9 @@ A dating app for the geek community: gamers, cosplayers, tabletop players, anime
 11. **Set up messaging (Phase 6):** run `supabase/phase6_messaging.sql`.
 12. **Turn on the invite-only beta (Phase 7):** run `supabase/phase7_invites.sql`. From then on, sign-up needs a code. Create codes on the **Moderation** page (each has a share link). Use the switch there to open sign-up to everyone later.
 13. **Set up the new games (Phase 8):** run `supabase/phase8_games.sql`.
-14. **Contact email:** in Vercel, add `NEXT_PUBLIC_CONTACT_EMAIL` (your support inbox) under Environment Variables, then redeploy.
-15. Visit your site, get a badge, and click the link in the confirmation email.
+14. **Security tidy-up (Phase 9):** run `supabase/phase9_security.sql`. The database then refuses anyone under 18, keeps photo files hidden from blocked people, and stops anyone asking whether two other people have blocked each other.
+15. **Contact email:** in Vercel, add `NEXT_PUBLIC_CONTACT_EMAIL` (your support inbox) under Environment Variables, then redeploy.
+16. Visit your site, get a badge, and click the link in the confirmation email.
 
 Every push to `main` redeploys automatically.
 
